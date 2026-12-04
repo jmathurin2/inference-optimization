@@ -1,0 +1,53 @@
+{
+  "name": "frozen prod-replay corpus \u2014 Qwen3.8-27B-NVFP4 (text-mode), seed 20260828",
+  "generated": "2026-08-27T21:37:27+00:00",
+  "generator": "scripts/corpus-generator.py (pure function of seed; byte-identical reruns)",
+  "generator_sha1_20": "6b492854af86c688d3f2",
+  "corpus_file": "data/corpora-qwen.json",
+  "corpus_file_sha1_20": "0d44178a2181ff3e2981",
+  "corpus_text_sha1_20": {
+    "P_A": "8845b13a9f0c1b7d5d15",
+    "P_B": "8ce02d1edaa5482b8d92",
+    "P_A_edit10k": "02a5399f5fb6a4f459c5",
+    "P_A_edit25k": "8d359b7036af04a0e290",
+    "P_A_ins5k": "276745f11516c4e7c06a",
+    "TAIL1": "3ba47767240376b4e52f",
+    "TAIL2": "51bccc3876ba723f81dc",
+    "TAIL3": "801a264f9b2180fd7a23"
+  },
+  "tokenizer_verified": {
+    "endpoint": "POST /tokenize {prompt, model:'local-model'} via 127.0.0.1:30000 (prod socat; read-only)",
+    "checked": "2026-08-27T21:37:27+00:00",
+    "max_model_len_reported": 160000
+  },
+  "part_token_counts": {
+    "P_A": 30914,
+    "P_B": 30032,
+    "P_A_edit10k": 32236,
+    "P_A_edit25k": 32210,
+    "P_A_ins5k": 36571,
+    "TAIL1": 889,
+    "TAIL2": 1677,
+    "TAIL3": 1688
+  },
+  "cell_token_counts_exact_concat": {
+    "T1_cold_P_A": 30914,
+    "T2_exact_resend_P_A": 30914,
+    "T3_agent_turn_1": 31802,
+    "T3_agent_turn_2": 32590,
+    "T3_agent_turn_3": 32601,
+    "T4_edit_at_10k": 32236,
+    "T4_edit_at_25k": 32210,
+    "T5_thrash_P_A": 30914,
+    "T5_thrash_P_B": 30032,
+    "T6_insert_5k": 36571
+  },
+  "safety": "replay params: max_tokens 64, temperature 0, sequential within phase, parallel phase = 4 concurrent (prod slot ceiling); ONLY inside verified quiet hour or user-approved window (scripts/prod-replay-bench.sh pre-flight: /health + model + last-1h requests < 15 + drift probe)",
+  "structure_provenance": "mirrors free-token-research/scripts/ttft_replay.py (2026-08-02 T-cells, base/ins/parallel phases). The 08-02 corpus was DSV4-Flash token IDs and does NOT transfer to Qwen; this corpus is Qwen-native TEXT of the same cell shape, so the 08-02 llama.cpp numbers are structural reference only, not numeric baselines. The first pre-lever run of this harness IS the numeric baseline (data/prod-replay-<label>-*.jsonl).",
+  "notes": [
+    "P_A/P_B built at measured 1.89 tok/word (codexseed domain mix); naive 1.35 (raw Charon lines) came in ~30% short (22,858 vs 30,914 for P_A) \u2014 the first draft is superseded (data/corpus-manifest-20260827.json deleted).",
+    "cell_token_counts are for the EXACT concat the replay sends (''.join of parts).",
+    "vLLM reports exact prompt_tokens in `usage` per request; rows carry them for drift-free comparison.",
+    "Before/after comparison: scripts/diff-replays.py <before.jsonl> <after.jsonl> (G1 p95 TTFT <=1.25x, G2 no cell both >+50%, G3 no stream failures); counter-side via prod-metrics-snapshot.sh + prom-snapshot.sh diffs (audit \u00a75)."
+  ]
+}

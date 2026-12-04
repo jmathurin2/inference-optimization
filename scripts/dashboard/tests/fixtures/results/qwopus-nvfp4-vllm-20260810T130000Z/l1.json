@@ -1,0 +1,1 @@
+{"arm": "qwopus-nvfp4-vllm", "timestamp_utc": "20260810T130000Z", "base_url": "http://127.0.0.1:30000/v1", "model": "qwopus", "trials": 3, "sampler": {"temperature": 0.6}, "pre_run_metrics": {}, "post_run_metrics": {}, "tests": {"A3": {"median_decode_tok_s": 55.0}, "A1": {"median_ttft_s": 0.3}}}

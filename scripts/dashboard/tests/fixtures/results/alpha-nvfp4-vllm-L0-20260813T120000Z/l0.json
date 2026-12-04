@@ -1,0 +1,38 @@
+{
+ "arm": "alpha-nvfp4-vllm",
+ "timestamp_utc": "20260813T120000Z",
+ "profile": "homelab",
+ "served_model_root": "/models/alpha",
+ "served_max_model_len": 131072,
+ "tasks": {
+  "DL-S": {
+   "name": "short video summary via delegation",
+   "tier": "short",
+   "transcript_tokens": 3959,
+   "trials_run": 1,
+   "trials_scored": 1,
+   "trials_void": 0,
+   "pass_rate": 1.0,
+   "median_child_duration_s": 11.2,
+   "median_output_chars": 2315,
+   "mean_quote_grounding": 1.0,
+   "any_truncated": false,
+   "trials": [
+    {
+     "trial": 0,
+     "wall_s": 22.6,
+     "void": false,
+     "void_reason": null,
+     "timed_out": false,
+     "context_failure": false,
+     "session_id": "l0sess",
+     "delegated": true,
+     "child_status": "completed",
+     "child_exit_reason": "completed",
+     "child_duration_s": 11.2,
+     "child_tool_calls": null
+    }
+   ]
+  }
+ }
+}

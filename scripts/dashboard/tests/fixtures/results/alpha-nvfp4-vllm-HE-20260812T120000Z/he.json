@@ -1,0 +1,25 @@
+{
+ "arm": "alpha-nvfp4-vllm",
+ "timestamp_utc": "20260812T120000Z",
+ "base_url": "http://127.0.0.1:30000/v1",
+ "model": "alpha-model",
+ "sampler": {
+  "temperature": 0.2
+ },
+ "n_problems": 10,
+ "limit": null,
+ "pass_at_1": 0.7,
+ "pass_at_10": 0.9,
+ "pass1_total_passed": 7,
+ "pass1_total_completions": 10,
+ "pass10_total_passed": 9,
+ "pass10_total_completions": 10,
+ "results": [
+  {
+   "completion": "PLANTED_HE_RESULT_MARKER",
+   "passed": true
+  }
+ ],
+ "pre_run_metrics": {},
+ "post_run_metrics": {}
+}

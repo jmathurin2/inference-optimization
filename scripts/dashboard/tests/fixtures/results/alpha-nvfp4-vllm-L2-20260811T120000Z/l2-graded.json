@@ -1,0 +1,125 @@
+{
+ "arm": "alpha-nvfp4-vllm",
+ "timestamp_utc": "20260811T120000Z",
+ "model": "alpha-model",
+ "provider": "custom:custom-supernode-vllm",
+ "tasks": {
+  "E1-1": {
+   "name": "summarize vault note",
+   "category": "agentic",
+   "profile": "homelab",
+   "trials_run": 2,
+   "mechanical_pass_rate": 0.5,
+   "median_wall_s": 6.5,
+   "total_malformed_tool_calls": 0,
+   "rubric": "PLANTED_RUBRIC_MARKER",
+   "trials": [
+    {
+     "trial": 0,
+     "profile": "homelab",
+     "wall_s": 12.5,
+     "timed_out": false,
+     "returncode": 0,
+     "session_id": "sess-ok",
+     "mechanical_pass": true,
+     "model_verified": true,
+     "stdout": "PLANTED_STDOUT_MARKER",
+     "stderr": "PLANTED_STDERR_MARKER",
+     "trace": {
+      "model": "alpha-model",
+      "message_count": 9,
+      "tool_call_count": 4,
+      "malformed_tool_calls": 0,
+      "input_tokens": 1200,
+      "output_tokens": 300,
+      "context_used_pct": 8.0,
+      "reasoning_tokens": 100,
+      "end_reason": "completed",
+      "assistant_turns": [
+       "PLANTED_FINAL_CONTENT_MARKER"
+      ],
+      "final_content": "PLANTED_FINAL_CONTENT_MARKER",
+      "tool_calls": []
+     },
+     "assertions": [
+      {
+       "assertion": {
+        "type": "file_created",
+        "value": 1
+       },
+       "pass": true,
+       "detail": "PLANTED_DETAIL_MARKER"
+      },
+      {
+       "assertion": {
+        "type": "content_match",
+        "value": "x"
+       },
+       "pass": false,
+       "detail": "PLANTED_DETAIL_MARKER"
+      }
+     ],
+     "judge": {
+      "score": 4.0,
+      "pass": true,
+      "reason": "PLANTED_JUDGE_REASON_MARKER"
+     }
+    },
+    {
+     "trial": 1,
+     "profile": "homelab",
+     "wall_s": 0.4,
+     "timed_out": false,
+     "returncode": 1,
+     "session_id": "sess-void",
+     "mechanical_pass": false,
+     "model_verified": true,
+     "stdout": "Unexpected reasoning effort none 400",
+     "stderr": "",
+     "trace": {
+      "model": "alpha-model",
+      "message_count": 1,
+      "tool_call_count": 0,
+      "malformed_tool_calls": 0,
+      "input_tokens": 10,
+      "output_tokens": 0,
+      "context_used_pct": 0.0,
+      "reasoning_tokens": 0,
+      "end_reason": "error",
+      "assistant_turns": [],
+      "final_content": "PLANTED_FINAL_CONTENT_MARKER"
+     },
+     "assertions": [
+      {
+       "assertion": {
+        "type": "file_created",
+        "value": 1
+       },
+       "pass": true,
+       "detail": "PLANTED_DETAIL_MARKER"
+      },
+      {
+       "assertion": {
+        "type": "content_match",
+        "value": "x"
+       },
+       "pass": false,
+       "detail": "PLANTED_DETAIL_MARKER"
+      }
+     ],
+     "judge": {
+      "score": 1.0,
+      "pass": false,
+      "reason": "400"
+     }
+    }
+   ],
+   "judge_mean_score": 4.0,
+   "judge_min_score": 3.0,
+   "judge_pass_rate": 0.5
+  }
+ },
+ "merged_from": [
+  "x"
+ ]
+}

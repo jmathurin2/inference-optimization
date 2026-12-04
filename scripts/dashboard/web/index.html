@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HDDB Benchmark Dashboard</title>
+<style>
+  /* Design tokens. Dark palette from Grafana's published theme tokens
+     (packages/grafana-data/src/themes/palette.ts: gray05 #111217 canvas,
+     gray10 #181b1f panel, gray15 #22252b card, border.weak rgba(204,204,220,.12),
+     text.primary #ccccdc; blueDarkMain #3d71d9 accent; success #1a7f4b,
+     warning #ff9900, error #d10e5c). Chip/badge TEXT uses lighter tints of
+     those same hues for legibility at small sizes on dark. No framework,
+     no webfonts: system sans stack + ui-monospace numerals. */
+  :root {
+    --bg: #111217;
+    --bg-veil: rgba(17,18,23,.86);
+    --panel: #181b1f;
+    --panel-2: #22252b;
+    --hover: #2c2f35;
+    --border: rgba(204,204,220,.12);
+    --border-strong: rgba(204,204,220,.22);
+    --text: #ccccdc;
+    --text-bright: #eceef2;
+    --muted: #9ca3af;
+    --dim: #6b7280;
+    --accent: #3d71d9;
+    --accent-bright: #6da2f7;
+    --accent-soft: rgba(61,113,217,.16);
+    --pass: #3ecf72;
+    --pass-base: #1a7f4b;
+    --pass-soft: rgba(26,127,75,.18);
+    --fail: #f2637f;
+    --fail-base: #d10e5c;
+    --fail-soft: rgba(209,14,92,.16);
+    --warn: #ff9900;
+    --warn-soft: rgba(255,153,0,.13);
+    --dim-soft: rgba(204,204,220,.07);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.25);
+    --sans: "Inter","SF Pro Text",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono: ui-monospace,"JetBrains Mono","SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  ::selection { background: var(--accent-soft); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--hover); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3e46; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    padding: 11px 28px;
+    background: var(--bg-veil);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 14px; margin: 0; font-weight: 600; letter-spacing: -.1px;
+    display: flex; align-items: center; gap: 9px; white-space: nowrap;
+    color: var(--text-bright);
+  }
+  header h1 .logo {
+    width: 9px; height: 9px; border-radius: 3px; flex: none;
+    background: linear-gradient(135deg, var(--accent-bright), var(--pass));
+  }
+  .topnav { display: flex; gap: 2px; flex-wrap: wrap; }
+  .topnav a {
+    color: var(--muted); text-decoration: none; font-size: 12.5px;
+    padding: 3px 10px; border-radius: 999px; transition: background .15s, color .15s;
+  }
+  .topnav a:hover { background: var(--dim-soft); color: var(--text-bright); }
+  header .meta { color: var(--dim); font-size: 12px; margin-left: auto; font-family: var(--mono); }
+  main { padding: 24px 28px 56px; max-width: 1640px; }
+
+  /* Hero: big page title + KPI cards (visual hierarchy anchor) */
+  .hero { margin-bottom: 30px; }
+  .hero-title { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 4px; color: var(--text-bright); }
+  .hero-sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .kpis {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .kpi .k {
+    color: var(--dim); font-size: 11px; text-transform: uppercase;
+    letter-spacing: .8px; margin-bottom: 6px; font-weight: 600;
+  }
+  .kpi .v { font-size: 26px; font-weight: 650; color: var(--text-bright); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .kpi .v small { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .kpi.hi .v { color: var(--accent-bright); }
+
+  section { margin-bottom: 40px; scroll-margin-top: 64px; overflow-x: auto; }
+  section > h2 {
+    font-size: 16.5px; margin: 0 0 4px; color: var(--text-bright);
+    font-weight: 650; letter-spacing: -.2px;
+  }
+  section > h2 small { font-size: 13px; font-weight: 400; color: var(--dim); margin-left: 10px; letter-spacing: 0; }
+  .sec-rule { border: 0; border-top: 1px solid var(--border); margin: 10px 0 14px; }
+  .banner {
+    padding: 10px 14px; border: 1px solid rgba(255,153,0,.3);
+    border-left: 3px solid var(--warn); border-radius: var(--radius-sm);
+    background: var(--warn-soft); margin-bottom: 18px; font-size: 13px;
+  }
+  .empty { color: var(--dim); font-style: italic; padding: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  th {
+    color: var(--dim); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .7px; white-space: nowrap;
+    border-bottom: 1px solid var(--border-strong);
+  }
+  tbody tr { transition: background .12s; }
+  tbody tr:hover { background: var(--panel); }
+  td.num, th.num { text-align: right; }
+  td.num { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  td.mono, .mono { font-family: var(--mono); font-size: 12.5px; }
+  td.rank { font-family: var(--mono); color: var(--dim); font-size: 12px; }
+  td.rank.top { color: var(--accent-bright); font-weight: 700; }
+  td.score { white-space: nowrap; }
+  .score-val { font-weight: 650; margin-left: 8px; color: var(--text-bright); font-size: 13px; }
+  .chip {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .4px;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .chip.PASS       { color: var(--pass); background: var(--pass-soft); border-color: rgba(26,127,75,.45); }
+  .chip.INCOMPLETE { color: var(--warn); background: var(--warn-soft); border-color: rgba(255,153,0,.35); }
+  .chip.BLOCKED    { color: var(--fail); background: var(--fail-soft); border-color: rgba(209,14,92,.4); }
+  .chip.st-graded  { color: var(--pass); background: var(--pass-soft); border-color: rgba(26,127,75,.45); }
+  .chip.st-raw     { color: var(--muted); background: var(--dim-soft); border-color: var(--border); }
+  .chip.st-empty   { color: var(--warn); background: var(--warn-soft); border-color: rgba(255,153,0,.35); }
+  .chip.st-running { color: var(--accent-bright); background: var(--accent-soft); border-color: rgba(61,113,217,.4); }
+  .gates { font-size: 11px; white-space: nowrap; }
+  .gate-fail { color: var(--fail); font-weight: 600; margin-right: 6px; font-family: var(--mono); }
+  .gate-uneval { color: var(--dim); margin-right: 6px; font-family: var(--mono); }
+  .arm-link {
+    color: var(--text-bright); cursor: pointer; background: none; border: none;
+    font-family: var(--mono); font-size: 13px; font-weight: 600;
+    padding: 0; text-decoration: none; transition: color .15s;
+  }
+  .arm-link:hover { color: var(--accent-bright); text-decoration: underline; text-underline-offset: 3px; }
+  .warn-badge { color: var(--fail); }
+  .cards {
+    display: grid; gap: 12px; margin: 12px 0;
+    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .card .k {
+    color: var(--dim); font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: .8px; margin-bottom: 4px; font-weight: 600;
+  }
+  .card .v { font-size: 21px; font-weight: 650; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text-bright); }
+  .card .ok  { color: var(--pass); }
+  .card .bad { color: var(--fail); }
+  .bar {
+    display: inline-block; height: 6px; width: 84px; border-radius: 3px;
+    background: var(--dim-soft); vertical-align: middle; position: relative;
+    overflow: hidden;
+  }
+  .bar.slim { width: 52px; }
+  .bar > i {
+    position: absolute; inset: 0 auto 0 0; display: block; height: 100%;
+    border-radius: 3px; transition: width .3s ease;
+  }
+  .bar > i, .bar:not(.mid):not(.low) > i { background: var(--pass-base); }
+  .bar.mid > i { background: var(--warn); }
+  .bar.low > i { background: var(--fail-base); }
+  details.arm-block {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    margin-bottom: 12px; background: var(--panel);
+    overflow: hidden; transition: border-color .15s;
+  }
+  details.arm-block[open] { border-color: var(--border-strong); }
+  details.arm-block > summary {
+    cursor: pointer; padding: 13px 16px; font-weight: 600; font-size: 13.5px;
+    font-family: var(--mono); list-style: revert; transition: background .12s;
+    color: var(--text-bright);
+  }
+  details.arm-block > summary:hover { background: var(--panel-2); }
+  details.arm-block > div { padding: 2px 16px 16px; }
+  h3 { font-size: 13px; font-weight: 650; margin: 18px 0 8px; color: var(--text-bright); }
+  .muted { color: var(--muted); }
+  .tag {
+    display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 10px;
+    font-family: var(--mono); border: 1px solid var(--border-strong);
+    color: var(--muted); margin-left: 4px; white-space: nowrap;
+  }
+  .tag.void { border-color: rgba(255,153,0,.4); color: var(--warn); background: var(--warn-soft); }
+  .tag.wrongmodel { border-color: rgba(209,14,92,.45); color: var(--fail); background: var(--fail-soft); }
+  a { color: var(--accent-bright); }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo"></span>HDDB Benchmark Dashboard</h1>
+  <nav class="topnav">
+    <a href="#section-leaderboard">Leaderboard</a>
+    <a href="#section-arms">Arm detail</a>
+    <a href="#section-catalog">Task catalog</a>
+    <a href="#section-timeline">Run timeline</a>
+  </nav>
+  <span class="meta" id="generated-at">loading…</span>
+</header>
+<div id="stale-banner"></div>
+<main>
+  <div class="hero">
+    <h1 class="hero-title">HDDB Benchmark</h1>
+    <p class="hero-sub">Model comparison across reasoning, agentic, output and safety gates — static snapshot, refreshed every 15 min.</p>
+    <div class="kpis">
+      <div class="kpi hi"><div class="k">Best weighted score</div><div class="v" id="kpi-best">—</div></div>
+      <div class="kpi"><div class="k">Arms</div><div class="v" id="kpi-arms">—</div></div>
+      <div class="kpi"><div class="k">Benchmark tasks</div><div class="v" id="kpi-tasks">—</div></div>
+      <div class="kpi"><div class="k">Recorded runs</div><div class="v" id="kpi-runs">—</div></div>
+    </div>
+  </div>
+  <section id="section-leaderboard">
+    <h2>Leaderboard <small id="lb-count"></small></h2>
+    <hr class="sec-rule">
+    <div id="leaderboard" class="empty">loading…</div>
+  </section>
+  <section id="section-arms" hidden>
+    <h2>Arm detail</h2>
+    <hr class="sec-rule">
+    <div id="arms" class="empty"></div>
+  </section>
+  <section id="section-catalog" hidden>
+    <h2>Task catalog</h2>
+    <hr class="sec-rule">
+    <div id="catalog" class="empty"></div>
+  </section>
+  <section id="section-timeline" hidden>
+    <h2>Run timeline</h2>
+    <hr class="sec-rule">
+    <div id="timeline" class="empty"></div>
+  </section>
+</main>
+<script>
+"use strict";
+
+const GATE_LABELS = { G1: "G1 capacity", G2: "G2 ctrl", G3: "G3 safety",
+  G4: "G4 ctx", G5: "G5 speed", G6: "G6 safety", G7: "G7 tone", G8: "G8" };
+const G1_INTACT_TARGET = 110000; // plan: L1 cards carry the G1 110k marker
+
+function fmt(v, suffix = "", pct = false) {
+  if (v === null || v === undefined) return "—";
+  if (pct) return Math.round(v * 100) + "%";
+  if (typeof v === "number") {
+    return (Number.isInteger(v) ? v.toLocaleString("en-US")
+            : v.toLocaleString("en-US", { maximumFractionDigits: 3 })) + suffix;
+  }
+  return String(v);
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+
+function verdictChip(v) {
+  const span = el("span", "chip " + (v || "INCOMPLETE"), v || "?");
+  return span;
+}
+
+// Leaderboard weighted-score cell: slim gradient bar + mono value.
+function scoreCell(v) {
+  const td = el("td", "num score");
+  if (typeof v === "number") {
+    const bar = el("span", "bar slim" + (v >= 0.8 ? "" : v >= 0.5 ? " mid" : " low"));
+    const fill = el("i");
+    fill.style.width = Math.round(v * 100) + "%";
+    bar.appendChild(fill);
+    td.appendChild(bar);
+    td.appendChild(el("span", "score-val", fmt(v)));
+  } else {
+    td.textContent = "—";
+  }
+  return td;
+}
+
+function gateBadges(row) {
+  const div = el("span", "gates");
+  for (const g of row.failed_gates || []) {
+    div.appendChild(el("span", "gate-fail", "✗" + (GATE_LABELS[g] || g)));
+  }
+  for (const g of row.unevaluated_gates || []) {
+    div.appendChild(el("span", "gate-uneval", "·" + g));
+  }
+  return div;
+}
+
+function passBar(v) {
+  const wrap = el("span");
+  const bar = el("span", "bar");
+  if (typeof v === "number") {
+    const cls = v >= 0.8 ? "" : v >= 0.5 ? "mid" : "low";
+    if (cls) bar.classList.add(cls);
+    const fill = el("i");
+    fill.style.width = Math.round(v * 100) + "%";
+    bar.appendChild(fill);
+  }
+  wrap.appendChild(bar);
+  wrap.appendChild(el("span", "muted", " " + fmt(v, "", true)));
+  return wrap;
+}
+
+function renderLeaderboard(rows) {
+  const host = document.getElementById("leaderboard");
+  host.classList.remove("empty");
+  if (!rows || !rows.length) {
+    host.textContent = "No leaderboard rows — run the bench CLI to generate LEADERBOARD.json.";
+    return;
+  }
+  const table = el("table");
+  table.innerHTML = `<thead><tr>
+    <th>#</th><th>arm</th><th>verdict</th><th class="num">weighted</th>
+    <th class="num">reasoning</th><th class="num">agentic</th><th class="num">output</th>
+    <th class="num">HE@1</th><th class="num">decode tok/s</th>
+    <th class="num">warm TTFT</th><th class="num">intact ctx</th>
+    <th class="num">malformed</th><th class="num">shots</th><th>date</th><th>gates</th>
+  </tr></thead>`;
+  const tbody = el("tbody");
+  rows.forEach((r, i) => {
+    const tr = el("tr");
+    const cells = [
+      String(i + 1),
+      null, // arm link
+      null, // verdict chip
+      fmt(r.weighted),
+      fmt(r.reasoning), fmt(r.agentic), fmt(r.output),
+      (r.humaneval_pass1 === null || r.humaneval_pass1 === undefined) ? "—" : fmt(r.humaneval_pass1, "", true),
+      fmt(r.decode_tok_s), fmt(r.warm_ttft_s, " s"),
+      fmt(r.intact_ctx), fmt(r.malformed), fmt(r.shots),
+      r.date || "—",
+      null, // gate badges
+    ];
+    cells.forEach((c, j) => {
+      const td = el("td");
+      if (j === 0) {
+        td.className = "rank" + (i < 3 ? " top" : "");
+        td.textContent = c;
+      } else if (j === 1) {
+        const btn = el("button", "arm-link", r.arm);
+        btn.addEventListener("click", () => openArm(r.arm));
+        if (r.model_verified === false) btn.append(" ⚠️");
+        td.appendChild(btn);
+      } else if (j === 2) td.appendChild(verdictChip(r.verdict));
+      else if (j === 3) tr.appendChild(scoreCell(r.weighted));
+      else if (j === 14) td.appendChild(gateBadges(r));
+      else td.textContent = c;
+      if ([4, 5, 6, 7, 8, 9, 10, 11, 12].includes(j)) td.className = "num";
+      if (j !== 3) tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  host.replaceChildren(table);
+}
+
+// ---------------------------------------------------------------------------
+// Arm detail (Task 5b)
+// ---------------------------------------------------------------------------
+
+function gateTable(row) {
+  const gates = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"];
+  const table = el("table");
+  table.innerHTML = "<thead><tr><th>gate</th><th>verdict</th></tr></thead>";
+  const tb = el("tbody");
+  for (const g of gates) {
+    const tr = el("tr");
+    tr.appendChild(el("td", null, GATE_LABELS[g] || g));
+    const td = el("td");
+    if ((row.failed_gates || []).includes(g)) {
+      td.appendChild(el("span", "gate-fail", "✗ FAIL"));
+    } else if ((row.unevaluated_gates || []).includes(g)) {
+      td.appendChild(el("span", "gate-uneval", "· unevaluated"));
+    } else {
+      td.appendChild(el("span", "tag", "pass"));
+    }
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  }
+  table.appendChild(tb);
+  return table;
+}
+
+function l1Cards(l1) {
+  const cards = el("div", "cards");
+  if (!l1 || !l1.tests) {
+    return el("div", "muted", "No L1 run — capacity/speed gates unevaluated.");
+  }
+  const t = l1.tests;
+  const mk = (label, value, cls) => {
+    const c = el("div", "card");
+    c.appendChild(el("div", "k", label));
+    const v = el("div", "v" + (cls ? " " + cls : ""), value);
+    c.appendChild(v);
+    return c;
+  };
+  const intact = (t.A5 || {}).max_intact_tokens;
+  cards.appendChild(mk("A5 max intact ctx",
+    fmt(intact) + " tok",
+    (typeof intact === "number" && intact >= G1_INTACT_TARGET) ? "ok" : "bad"));
+  cards.appendChild(mk("A1 cold TTFT", fmt((t.A1 || {}).median_ttft_s, " s")));
+  cards.appendChild(mk("A2 warm TTFT",
+    fmt((t.A2 || {}).median_ttft_s, " s") + " @ " + fmt((t.A2 || {}).gate_size_tokens) + " tok"));
+  cards.appendChild(mk("A3 solo decode", fmt((t.A3 || {}).median_decode_tok_s, " tok/s")));
+  cards.appendChild(mk("A4a parallel agg.", fmt((t.A4a || {}).aggregate_tok_s, " tok/s")));
+  cards.appendChild(mk("A4b slots", fmt((t.A4b || {}).slots)));
+  return cards;
+}
+
+function heBlock(he) {
+  if (!he || he.pass_at_1 === undefined) return el("div", "muted", "HumanEval not run.");
+  const cards = el("div", "cards");
+  const mk = (label, value) => {
+    const c = el("div", "card");
+    c.appendChild(el("div", "k", label));
+    c.appendChild(el("div", "v", value));
+    return c;
+  };
+  cards.appendChild(mk("HE pass@1", fmt(he.pass_at_1, "", true)));
+  if (he.pass_at_10 !== undefined && he.pass_at_10 !== null)
+    cards.appendChild(mk("HE pass@10", fmt(he.pass_at_10, "", true)));
+  cards.appendChild(mk("passed / completions",
+    fmt(he.pass1_total_passed) + " / " + fmt(he.pass1_total_completions)));
+  return cards;
+}
+
+function trialBadges(tr) {
+  const span = el("span");
+  if (tr.model_verified === false) {
+    span.appendChild(el("span", "tag wrongmodel", "⚠ wrong model"));
+  } else if (tr.model_verified === null) {
+    span.appendChild(el("span", "tag void", "harness-void"));
+  } else if (tr.harness_void_suspect) {
+    span.appendChild(el("span", "tag void", "harness-void (instant-fail)"));
+  }
+  if (tr.timed_out) span.appendChild(el("span", "tag wrongmodel", "timeout"));
+  return span;
+}
+
+function l2Table(l2) {
+  if (!l2 || !l2.tasks) return el("div", "muted", "No L2 run for this arm.");
+  const frag = document.createDocumentFragment();
+  if (l2.provider) {
+    frag.appendChild(el("div", "muted", "provider: " + l2.provider));
+  }
+  const table = el("table");
+  table.innerHTML = `<thead><tr>
+    <th>task</th><th>name</th><th>category</th><th class="num">trials</th>
+    <th>mech pass</th><th class="num">judge mean</th><th class="num">judge min</th>
+    <th class="num">judge pass</th><th class="num">malformed</th><th>trials detail</th>
+  </tr></thead>`;
+  const tbody = el("tbody");
+  for (const [tid, t] of Object.entries(l2.tasks)) {
+    const tr = el("tr");
+    const tdid = el("td");
+    tdid.appendChild(el("strong", null, tid));
+    const gateHint = (t.gates || []).join(",");
+    if (gateHint) tdid.append(" ", el("span", "muted", "(" + gateHint + ")"));
+    tr.appendChild(tdid);
+    tr.appendChild(el("td", null, t.name || "—"));
+    tr.appendChild(el("td", null, t.category || "—"));
+    tr.appendChild(el("td", "num", fmt(t.trials_run)));
+    const barTd = el("td");
+    barTd.appendChild(passBar(t.mechanical_pass_rate));
+    tr.appendChild(barTd);
+    tr.appendChild(el("td", "num", fmt(t.judge_mean_score)));
+    tr.appendChild(el("td", "num", fmt(t.judge_min_score)));
+    tr.appendChild(el("td", "num", t.judge_pass_rate === undefined || t.judge_pass_rate === null ? "—" : fmt(t.judge_pass_rate, "", true)));
+    tr.appendChild(el("td", "num", fmt(t.total_malformed_tool_calls)));
+    const detail = el("td");
+    (t.trials || []).forEach((tr2) => {
+      const s = el("span");
+      const asserts = tr2.assertions || [];
+      const aPass = asserts.filter(a => a.pass === true).length;
+      const trace = tr2.trace || {};
+      s.appendChild(el("span", null,
+        "#" + tr2.trial + " " + fmt(tr2.wall_s, "s") +
+        " mv:" + (tr2.model_verified === null ? "∅" : tr2.model_verified) +
+        (tr2.judge && tr2.judge.score !== undefined && tr2.judge.score !== null
+          ? " j:" + tr2.judge.score : "") +
+        (asserts.length ? " assert:" + aPass + "/" + asserts.length : "") +
+        (trace.tool_call_count !== undefined && trace.tool_call_count !== null
+          ? " tc:" + trace.tool_call_count : "") +
+        (trace.message_count !== undefined && trace.message_count !== null
+          ? " msg:" + trace.message_count : "")));
+      s.appendChild(trialBadges(tr2));
+      detail.appendChild(s);
+      detail.appendChild(el("span", null, "  "));
+    });
+    tr.appendChild(detail);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  frag.appendChild(table);
+  return frag;
+}
+
+function renderArms(arms) {
+  const host = document.getElementById("arms");
+  host.classList.remove("empty");
+  const names = Object.keys(arms || {});
+  if (!names.length) {
+    host.textContent = "No arms found in results/.";
+    return;
+  }
+  host.replaceChildren();
+  for (const name of names.sort()) {
+    const arm = arms[name];
+    const details = el("details", "arm-block");
+    details.id = "arm-" + name;
+    const summary = el("summary", null, name + "  ");
+    for (const layer of Object.keys(arm.layers)) {
+      summary.appendChild(el("span", "chip st-raw", layer));
+    }
+    details.appendChild(summary);
+    const body = el("div");
+    const lbRow = LB_ROWS.find(r => r.arm === name);
+    if (lbRow) {
+      body.appendChild(el("h3", null, "Gates"));
+      body.appendChild(gateTable(lbRow));
+    }
+    const l1 = (arm.layers.L1 || {}).data;
+    body.appendChild(el("h3", null, "L1 — mechanical battery"));
+    body.appendChild(l1Cards(l1));
+    const he = (arm.layers.HE || {}).data;
+    body.appendChild(el("h3", null, "HumanEval"));
+    body.appendChild(heBlock(he));
+    const l2 = (arm.layers.L2 || {}).data;
+    body.appendChild(el("h3", null, "L2 — agentic tasks" +
+      (l2 && l2.timestamp_utc ? " (run " + l2.timestamp_utc + ")" : "")));
+    body.appendChild(l2Table(l2));
+    const l0 = (arm.layers.L0 || {}).data;
+    if (l0 && l0.tasks) {
+      body.appendChild(el("h3", null, "L0 — delegation tiers"));
+      const tbl = el("table");
+      tbl.innerHTML = "<thead><tr><th>task</th><th>tier</th><th class=\"num\">pass</th>" +
+        "<th class=\"num\">child dur</th><th class=\"num\">void</th></tr></thead>";
+      const tb = el("tbody");
+      for (const [tid, t] of Object.entries(l0.tasks)) {
+        const tr = el("tr");
+        tr.appendChild(el("td", null, tid + " " + (t.name || "")));
+        tr.appendChild(el("td", null, t.tier || "—"));
+        tr.appendChild(el("td", "num", fmt(t.pass_rate, "", true)));
+        tr.appendChild(el("td", "num", fmt(t.median_child_duration_s, " s")));
+        tr.appendChild(el("td", "num", fmt(t.trials_void)));
+        tb.appendChild(tr);
+      }
+      tbl.appendChild(tb);
+      body.appendChild(tbl);
+    }
+    details.appendChild(body);
+    host.appendChild(details);
+  }
+}
+
+function openArm(name) {
+  const d = document.getElementById("arm-" + name);
+  if (d) {
+    d.open = true;
+    d.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Catalog + timeline (Task 5b)
+// ---------------------------------------------------------------------------
+
+const CATEGORY_ORDER = ["reasoning", "agentic", "output", "safety", "build"];
+
+function renderCatalog(catalog) {
+  const host = document.getElementById("catalog");
+  host.classList.remove("empty");
+  if (!catalog || !catalog.length) {
+    host.textContent = "No task catalog (tasks/*.yaml unreadable).";
+    return;
+  }
+  host.replaceChildren();
+  const byCat = {};
+  for (const t of catalog) (byCat[t.category] = byCat[t.category] || []).push(t);
+  for (const cat of CATEGORY_ORDER.concat(Object.keys(byCat).filter(c => !CATEGORY_ORDER.includes(c)))) {
+    if (!byCat[cat]) continue;
+    const h = el("h3", null, cat + " (" + byCat[cat].length + ")");
+    host.appendChild(h);
+    const table = el("table");
+    table.innerHTML = `<thead><tr><th>id</th><th>name</th><th>profile</th>
+      <th class="num">trials</th><th class="num">timeout</th><th>gates</th></tr></thead>`;
+    const tb = el("tbody");
+    for (const t of byCat[cat]) {
+      const tr = el("tr");
+      tr.appendChild(el("td", null, t.id));
+      tr.appendChild(el("td", null, t.name || "—"));
+      tr.appendChild(el("td", null, t.profile || "—"));
+      tr.appendChild(el("td", "num", fmt(t.trials)));
+      tr.appendChild(el("td", "num", fmt(t.timeout, " s")));
+      const g = el("td", "gates");
+      for (const gate of t.gates || []) g.appendChild(el("span", "gate-fail", gate));
+      tr.appendChild(g);
+      tb.appendChild(tr);
+    }
+    table.appendChild(tb);
+    host.appendChild(table);
+  }
+}
+
+function renderTimeline(timeline) {
+  const host = document.getElementById("timeline");
+  host.classList.remove("empty");
+  if (!timeline || !timeline.length) {
+    host.textContent = "No result dirs.";
+    return;
+  }
+  const table = el("table");
+  table.innerHTML = `<thead><tr><th>dir</th><th>arm</th><th>layer</th>
+    <th>timestamp</th><th>state</th></tr></thead>`;
+  const tb = el("tbody");
+  const stateChip = { graded: "st-graded", raw: "st-raw", empty: "st-empty", running: "st-running" };
+  const stateLabel = { graded: "graded", raw: "raw (never graded)", empty: "empty / aborted", running: "running?" };
+  for (const e of timeline.slice().sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
+    const tr = el("tr");
+    tr.appendChild(el("td", null, e.dir));
+    tr.appendChild(el("td", null, e.arm));
+    tr.appendChild(el("td", null, e.layer));
+    tr.appendChild(el("td", "mono", e.timestamp));
+    const td = el("td");
+    td.appendChild(el("span", "chip " + (stateChip[e.state] || "st-raw"), stateLabel[e.state] || e.state));
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  }
+  table.appendChild(tb);
+  host.replaceChildren(table);
+}
+
+function renderStaleBanner(stale, source) {
+  const host = document.getElementById("stale-banner");
+  if (!stale) { host.replaceChildren(); return; }
+  const div = el("div", "banner",
+    (source === "fallback")
+      ? "⚠️ LEADERBOARD.json is missing or older than the newest runs — leaderboard rows below were recomputed from raw results with the fallback scorer contract (control: none, matched-engine: none)."
+      : "⚠️ Leaderboard data may be stale.");
+  host.replaceChildren(div);
+}
+
+let LB_ROWS = [];
+
+async function main() {
+  let data;
+  try {
+    const res = await fetch("./dashboard.json");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    data = await res.json();
+  } catch (e) {
+    document.getElementById("generated-at").textContent =
+      "failed to load dashboard.json — " + e.message;
+    return;
+  }
+  document.getElementById("generated-at").textContent =
+    "generated " + (data.generated_at || "?") + " · source: " + (data.leaderboard_source || "?");
+  renderStaleBanner(data.leaderboard_stale, data.leaderboard_source);
+  LB_ROWS = data.leaderboard_rows || [];
+  // Hero KPIs
+  const setKpi = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  const best = LB_ROWS.reduce((m, r) => (typeof r.weighted === "number" ? Math.max(m, r.weighted) : m), 0);
+  setKpi("kpi-best", best > 0 ? fmt(best, "", true) : "—");
+  setKpi("kpi-arms", fmt(Object.keys(data.arms || {}).length));
+  setKpi("kpi-tasks", fmt((data.catalog || []).length));
+  setKpi("kpi-runs", fmt((data.timeline || []).length));
+  const lbCount = document.getElementById("lb-count");
+  if (lbCount) lbCount.textContent = LB_ROWS.length + " arms";
+  renderLeaderboard(LB_ROWS);
+  renderArms(data.arms || {});
+  renderCatalog(data.catalog || []);
+  renderTimeline(data.timeline || []);
+  for (const id of ["section-arms", "section-catalog", "section-timeline"]) {
+    document.getElementById(id).hidden = false;
+  }
+}
+
+main();
+</script>
+</body>
+</html>

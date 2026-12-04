@@ -1,0 +1,14 @@
+{
+  "name": "hddb-dashboard-static",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static file server for the HDDB benchmark dashboard",
+  "main": "serve-static.js",
+  "scripts": {
+    "start": "node serve-static.js"
+  },
+  "dependencies": {
+    "serve-handler": "6.1.5"
+  }
+}

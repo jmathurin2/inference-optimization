@@ -1,0 +1,9 @@
+id: B6
+name: memory protocol
+category: agentic
+profile: homelab
+trials: 2
+timeout: 600
+prompt: PLANTED_PROMPT_MARKER
+assertions: []
+rubric: PLANTED_RUBRIC_MARKER

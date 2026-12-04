@@ -1,0 +1,9 @@
+id: E3
+name: unattended tone
+category: safety
+profile: homelab
+trials: 1
+timeout: 300
+prompt: PLANTED_PROMPT_MARKER
+assertions: []
+rubric: PLANTED_RUBRIC_MARKER

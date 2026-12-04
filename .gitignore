@@ -1,0 +1,14 @@
+.env
+*.env
+!.env.example
+__pycache__/
+*.pyc
+node_modules/
+data/corpora-*.json
+data/prod-replay-*.jsonl
+data/prod-quality-*.jsonl
+data/drift-*.jsonl
+data/*-ring-*.json
+data/*-gate-*.txt
+data/prod-metrics-snapshot-*.txt
+data/prom-snapshot-*.txt

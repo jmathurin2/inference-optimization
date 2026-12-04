@@ -1,0 +1,9 @@
+id: D1
+name: strict json output
+category: output
+profile: homelab
+trials: 3
+timeout: 300
+prompt: PLANTED_PROMPT_MARKER
+assertions: []
+rubric: PLANTED_RUBRIC_MARKER
